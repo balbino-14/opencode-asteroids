@@ -20,4 +20,5 @@
 - Asteroid size is `1..3` (small->large). `RADII/SPEEDS/POINTS` are indexed by size (index 0 unused); keep these arrays aligned when changing sizes/scoring.
 - `Asteroid.split()` returns 2 children of `size-1` (or empty at size 1). Level clears when `asteroids.length === 0` -> `nextLevel()` spawns `3 + level` large asteroids.
 - Ship respawn uses invincibility timer (`invincible` seconds) with blink in `draw()`; collision checks are skipped while invincible.
-- `README.md` mentions "power-ups" and a "shooting star" asteroid type, but current `game.js` does not implement them; treat README as partially aspirational unless adding those features.
+- Power-up implemented: `Velocidad` (`type: 'speed'`, class `PowerUp`, spawned on asteroid destroy with chance). Effect: doubles ship thrust for 5s (`ship.speedBoost`), refreshed on pickup; HUD shows remaining time.
+- `README.md` still mentions a "shooting star" asteroid type not present in code.
