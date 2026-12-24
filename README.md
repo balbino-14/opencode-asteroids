@@ -44,4 +44,6 @@ Luego visita `http://localhost:3000`.
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
 - Power-up **Velocidad** (`V`): al recogerlo, la nave se mueve el doble de rápido durante 5 segundos
+- Power-up **Escudo** (`E`): protege a la nave durante 6 segundos de los proyectiles enemigos y de colisiones con asteroides y estrellas fugaces
+- **Proyectiles enemigos**: los asteroides grandes y las estrellas fugaces disparan hacia la nave
 - **Estrella fugaz**: asteroide especial verde neón, más rápido, con bonus de puntos y desaparece con el tiempo
