@@ -21,4 +21,4 @@
 - `Asteroid.split()` returns 2 children of `size-1` (or empty at size 1). Level clears when `asteroids.length === 0` -> `nextLevel()` spawns `3 + level` large asteroids.
 - Ship respawn uses invincibility timer (`invincible` seconds) with blink in `draw()`; collision checks are skipped while invincible.
 - Power-up implemented: `Velocidad` (`type: 'speed'`, class `PowerUp`, spawned on asteroid destroy with chance). Effect: doubles ship thrust for 5s (`ship.speedBoost`), refreshed on pickup; HUD shows remaining time.
-- `README.md` still mentions a "shooting star" asteroid type not present in code.
+- Special asteroid implemented: `ShootingStar` (separate `shootingStars` array/timer, not part of level-clear count). Fast, TTL-limited, no split, awards `points`; neon green blinking outline/glow with solid vertex dots.
