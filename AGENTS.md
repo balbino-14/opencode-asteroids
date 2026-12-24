@@ -9,7 +9,7 @@
 - No build, lint, typecheck, or automated tests configured. Manual smoke test in browser is the only verification.
 
 ## Code map (`game.js`, single-file, order matters)
-- Input: `keys`/`justPressed` + `pressed(code)` (consumes one-shot presses). Key codes used: `ArrowLeft/Right/Up`, `Space`.
+- Input: `keys`/`justPressed` + `pressed(code)` (consumes one-shot presses). Key codes used: `ArrowLeft/Right/Up`, `Space`, `KeyS` (cycle skins).
 - Core classes: `Bullet`, `Asteroid`, `Ship`, `Particle`.
 - Game state/globals: `ship, bullets, asteroids, particles, score, lives, level, state, deadTimer`.
 - Loop: `initGame()` -> `requestAnimationFrame(loop)`; `loop` caps `dt` to 0.05s and calls `update(dt)` then `draw()`.
@@ -22,3 +22,4 @@
 - Ship respawn uses invincibility timer (`invincible` seconds) with blink in `draw()`; collision checks are skipped while invincible.
 - Power-up implemented: `Velocidad` (`type: 'speed'`, class `PowerUp`, spawned on asteroid destroy with chance). Effect: doubles ship thrust for 5s (`ship.speedBoost`), refreshed on pickup; HUD shows remaining time.
 - Special asteroid implemented: `ShootingStar` (separate `shootingStars` array/timer, not part of level-clear count). Fast, TTL-limited, no split, awards `points`; neon green blinking outline/glow with solid vertex dots.
+- Skins implemented: `SKINS` catalog (id, name, stroke/fill/flame/glow, polygon `points`, optional `detail`/`flameX`) + `drawShipShape()` shared by `Ship.draw()` and `drawLifeIcon()`. `skinIndex` persisted in `localStorage` under `'asteroids.skin'` by id; `updateSkinSelection(dt)` runs at the top of `update()` so `KeyS` works in every state. All polygons stay inside `ship.radius`/`NOSE` so collisions and bullet spawn are unchanged.

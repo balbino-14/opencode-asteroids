@@ -29,6 +29,7 @@ Luego visita `http://localhost:3000`.
 | `←` `→`   | Rotar nave |
 | `↑`       | Propulsar  |
 | `Espacio` | Disparar   |
+| `S`       | Cambiar skin de la nave |
 
 ## Puntuación
 
@@ -46,3 +47,4 @@ Luego visita `http://localhost:3000`.
 - Power-up **Velocidad** (`V`): al recogerlo, la nave se mueve el doble de rápido durante 5 segundos
 - Power-up **Triple disparo** (`T`): al recogerlo, la nave dispara 3 balas paralelas en línea recta durante 5 segundos
 - **Estrella fugaz**: asteroide especial verde neón, más rápido, con bonus de puntos y desaparece con el tiempo
+- **Skins de nave**: 5 apariencias (silueta, color y llama) seleccionables con `S` en cualquier momento; la elección se guarda en `localStorage` y también se refleja en los iconos de vidas

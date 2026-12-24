@@ -10,7 +10,7 @@ const keys = {};
 const justPressed = {};
 
 window.addEventListener('keydown', e => {
-  justPressed[e.code] = !keys[e.code];
+  if (!keys[e.code]) justPressed[e.code] = true;
   keys[e.code] = true;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code))
     e.preventDefault();
@@ -189,6 +189,119 @@ class ShootingStar {
   }
 }
 
+// ── Skins ─────────────────────────────────────────────────────────────────────
+const SKINS = [
+  {
+    id: 'classic',
+    name: 'CLÁSICA',
+    stroke: '#fff',
+    flame: 'rgba(255, 130, 0, 0.85)',
+    points: [[20, 0], [-12, -9], [-7, 0], [-12, 9]],
+  },
+  {
+    id: 'dart',
+    name: 'CAZA',
+    stroke: '#5de6ff',
+    fill: 'rgba(93, 230, 255, 0.12)',
+    flame: 'rgba(93, 230, 255, 0.9)',
+    glow: '#5de6ff',
+    points: [[20, 0], [2, -4], [-12, -10], [-7, 0], [-12, 10], [2, 4]],
+  },
+  {
+    id: 'delta',
+    name: 'DELTA',
+    stroke: '#ff6ec7',
+    fill: 'rgba(255, 110, 199, 0.12)',
+    flame: 'rgba(255, 110, 199, 0.9)',
+    glow: '#ff6ec7',
+    detail: [[10, 0], [-3, 0]],
+    points: [[19, 0], [-11, -10.5], [-6, -3.5], [-6, 3.5], [-11, 10.5]],
+  },
+  {
+    id: 'viper',
+    name: 'VIPER',
+    stroke: '#57ff8a',
+    flame: 'rgba(170, 255, 110, 0.9)',
+    glow: '#57ff8a',
+    flameX: -11,
+    points: [
+      [20, 0], [4, -4], [-4, -10], [-11, -10], [-6, -3],
+      [-10, 0], [-6, 3], [-11, 10], [-4, 10], [4, 4],
+    ],
+  },
+  {
+    id: 'shadow',
+    name: 'SOMBRA',
+    stroke: '#ffc978',
+    fill: 'rgba(255, 201, 120, 0.14)',
+    flame: 'rgba(255, 240, 180, 0.9)',
+    glow: '#ffb84d',
+    points: [[20, 0], [-2, -10], [-12, -6], [-8, 0], [-12, 6], [-2, 10]],
+  },
+];
+
+const SKIN_STORAGE_KEY = 'asteroids.skin';
+
+function loadSkinIndex() {
+  try {
+    const id = localStorage.getItem(SKIN_STORAGE_KEY);
+    const index = SKINS.findIndex(s => s.id === id);
+    return index === -1 ? 0 : index;
+  } catch {
+    return 0;
+  }
+}
+
+function saveSkinIndex() {
+  try {
+    localStorage.setItem(SKIN_STORAGE_KEY, SKINS[skinIndex].id);
+  } catch {}
+}
+
+function drawShipShape(skin, thrusting = false, lineWidth = 1.5) {
+  ctx.save();
+  ctx.strokeStyle = skin.stroke;
+  ctx.lineWidth = lineWidth;
+  ctx.lineJoin = 'round';
+  if (skin.glow) {
+    ctx.shadowColor = skin.glow;
+    ctx.shadowBlur = 6;
+  }
+
+  ctx.beginPath();
+  ctx.moveTo(skin.points[0][0], skin.points[0][1]);
+  for (let i = 1; i < skin.points.length; i++)
+    ctx.lineTo(skin.points[i][0], skin.points[i][1]);
+  ctx.closePath();
+  if (skin.fill) {
+    ctx.fillStyle = skin.fill;
+    ctx.fill();
+  }
+  ctx.stroke();
+
+  if (skin.detail) {
+    ctx.beginPath();
+    ctx.moveTo(skin.detail[0][0], skin.detail[0][1]);
+    for (let i = 1; i < skin.detail.length; i++)
+      ctx.lineTo(skin.detail[i][0], skin.detail[i][1]);
+    ctx.stroke();
+  }
+
+  if (thrusting && Math.random() > 0.35) {
+    const flameX = skin.flameX ?? -8;
+    ctx.strokeStyle = skin.flame;
+    ctx.shadowColor = skin.flame;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.moveTo(flameX, -4);
+    ctx.lineTo(flameX - rand(6, 14), 0);
+    ctx.lineTo(flameX, 4);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
 // ── Ship ──────────────────────────────────────────────────────────────────────
 class Ship {
   constructor() { this.reset(); }
@@ -258,29 +371,7 @@ class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth   = 1.5;
-    ctx.lineJoin    = 'round';
-
-    // Silueta clásica: triángulo con muesca trasera
-    ctx.beginPath();
-    ctx.moveTo( 20,  0);   // nariz
-    ctx.lineTo(-12, -9);   // ala izquierda
-    ctx.lineTo( -7,  0);   // muesca trasera
-    ctx.lineTo(-12,  9);   // ala derecha
-    ctx.closePath();
-    ctx.stroke();
-
-    // Llama del propulsor
-    if (this.thrusting && Math.random() > 0.35) {
-      ctx.beginPath();
-      ctx.moveTo(-8, -4);
-      ctx.lineTo(-8 - rand(6, 14), 0);
-      ctx.lineTo(-8,  4);
-      ctx.strokeStyle = 'rgba(255, 130, 0, 0.85)';
-      ctx.stroke();
-    }
-
+    drawShipShape(SKINS[skinIndex], this.thrusting);
     ctx.restore();
   }
 }
@@ -374,6 +465,8 @@ let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
 let shootingStarTimer;
+let skinIndex = loadSkinIndex();
+let skinNoticeTimer = 0;
 
 function spawnAsteroids(count) {
   const SAFE_DIST = 130;
@@ -440,7 +533,17 @@ function killShip() {
 }
 
 // ── Update ────────────────────────────────────────────────────────────────────
+function updateSkinSelection(dt) {
+  if (skinNoticeTimer > 0) skinNoticeTimer -= dt;
+  if (!pressed('KeyS')) return;
+  skinIndex = (skinIndex + 1) % SKINS.length;
+  skinNoticeTimer = 1.8;
+  saveSkinIndex();
+}
+
 function update(dt) {
+  updateSkinSelection(dt);
+
   if (state === 'gameover') {
     if (pressed('Space')) initGame();
     particles.forEach(p => p.update(dt));
@@ -550,16 +653,8 @@ function drawLifeIcon(x, y) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-Math.PI / 2);
-  ctx.strokeStyle = '#fff';
-  ctx.lineWidth   = 1.2;
-  ctx.lineJoin    = 'round';
-  ctx.beginPath();
-  ctx.moveTo( 9,  0);
-  ctx.lineTo(-6, -5);
-  ctx.lineTo(-3,  0);
-  ctx.lineTo(-6,  5);
-  ctx.closePath();
-  ctx.stroke();
+  ctx.scale(0.45, 0.45);
+  drawShipShape(SKINS[skinIndex], false, 2.6);
   ctx.restore();
 }
 
@@ -609,6 +704,19 @@ function drawHUD() {
     drawPowerBar('VEL', ship.speedBoost, 5, 14, 44, '#7dffcf', '#39ffb6');
   if (ship && ship.tripleShot > 0)
     drawPowerBar('T', ship.tripleShot, 5, 14, 68, '#5adcff', '#39c8ff');
+
+  const skin = SKINS[skinIndex];
+  const active = skinNoticeTimer > 0;
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.font = '12px monospace';
+  ctx.fillStyle = active ? skin.stroke : 'rgba(255, 255, 255, 0.5)';
+  if (active) {
+    ctx.shadowColor = skin.glow || skin.stroke;
+    ctx.shadowBlur = 8;
+  }
+  ctx.fillText(`SKIN: ${skin.name}   [S] CAMBIAR`, 14, H - 14);
+  ctx.restore();
 }
 
 function drawOverlay(title, sub) {
