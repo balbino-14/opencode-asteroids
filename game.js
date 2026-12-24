@@ -31,14 +31,15 @@ const randInt = (min, max) => Math.floor(rand(min, max + 1));
 
 // ── Bullet ────────────────────────────────────────────────────────────────────
 class Bullet {
-  constructor(x, y, angle) {
+  constructor(x, y, angle, enemy = false) {
     this.x = x;
     this.y = y;
-    const SPEED = 520;
+    this.enemy = enemy;
+    const SPEED = enemy ? 220 : 520;
     this.vx = Math.cos(angle) * SPEED;
     this.vy = Math.sin(angle) * SPEED;
-    this.ttl  = 1.1;
-    this.radius = 2;
+    this.ttl = enemy ? 3 : 1.1;
+    this.radius = enemy ? 3 : 2;
     this.dead = false;
   }
 
@@ -50,10 +51,18 @@ class Bullet {
   }
 
   draw() {
-    ctx.fillStyle = '#fff';
+    ctx.save();
+    if (this.enemy) {
+      ctx.fillStyle = '#ff7043';
+      ctx.shadowColor = '#ff7043';
+      ctx.shadowBlur = 8;
+    } else {
+      ctx.fillStyle = '#fff';
+    }
     ctx.beginPath();
     ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
 }
 
@@ -76,6 +85,7 @@ class Asteroid {
     this.vy = Math.sin(angle) * speed;
     this.rotSpeed = rand(-1.2, 1.2);
     this.rot = rand(0, Math.PI * 2);
+    this.shootCooldown = size === 3 ? rand(2.5, 5.5) : Infinity;
 
     // Polígono irregular
     const n = randInt(8, 13);
@@ -141,6 +151,7 @@ class ShootingStar {
     this.rot = rand(0, Math.PI * 2);
     this.rotSpeed = rand(-2.5, 2.5);
     this.pulse = rand(0, Math.PI * 2);
+    this.shootCooldown = rand(1.5, 3);
 
     const n = randInt(9, 12);
     this.verts = [];
@@ -303,8 +314,13 @@ function drawShipShape(skin, thrusting = false, lineWidth = 1.5) {
 }
 
 // ── Ship ──────────────────────────────────────────────────────────────────────
+const SHIELD_DURATION = 6;
+const SHIELD_RADIUS   = 22;
+
 class Ship {
   constructor() { this.reset(); }
+
+  get hasShield() { return this.shieldTimer > 0; }
 
   reset() {
     this.x      = W / 2;
@@ -318,6 +334,8 @@ class Ship {
     this.shootCooldown = 0;
     this.speedBoost    = 0;
     this.tripleShot    = 0;
+    this.shieldTimer   = 0;
+    this.shieldPulse   = 0;
     this.dead          = false;
   }
 
@@ -327,6 +345,8 @@ class Ship {
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.speedBoost    > 0) this.speedBoost    -= dt;
     if (this.tripleShot    > 0) this.tripleShot    -= dt;
+    if (this.shieldTimer   > 0) this.shieldTimer   -= dt;
+    this.shieldPulse += dt * 6;
 
     const ROT    = 3.5;   // rad/s
     const THRUST = 260 * (this.speedBoost > 0 ? 2 : 1);  // px/s²
@@ -373,6 +393,22 @@ class Ship {
     ctx.rotate(this.angle);
     drawShipShape(SKINS[skinIndex], this.thrusting);
     ctx.restore();
+
+    if (this.hasShield) {
+      const alpha = 0.55 + 0.25 * Math.sin(this.shieldPulse);
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.strokeStyle = `rgba(110, 220, 255, ${alpha.toFixed(2)})`;
+      ctx.fillStyle = 'rgba(110, 220, 255, 0.08)';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#6edcff';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(0, 0, SHIELD_RADIUS, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 
@@ -413,6 +449,7 @@ const POWERUP_TTL = 9;
 const POWERUP_STYLES = {
   speed:  { color: '#ffdc50', label: 'V' },
   triple: { color: '#5adcff', label: 'T' },
+  shield: { color: '#6edcff', label: 'E', glow: '#6edcff' },
 };
 
 class PowerUp {
@@ -441,10 +478,14 @@ class PowerUp {
   draw() {
     const alpha = this.ttl < 2 ? Math.max(0.2, this.ttl / 2) : 1;
     const r = this.radius + Math.sin(this.pulse) * 1.5;
-    const { color, label } = POWERUP_STYLES[this.type];
+    const { color, label, glow } = POWERUP_STYLES[this.type];
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(this.x, this.y);
+    if (glow) {
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 8;
+    }
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -488,6 +529,25 @@ function spawnShootingStar() {
   if (shootingStars.length > 0) return;
   shootingStars.push(new ShootingStar());
   resetShootingStarTimer();
+}
+
+const MAX_ENEMY_BULLETS = 6;
+
+function updateEnemyShots(dt) {
+  let enemyCount = bullets.filter(b => b.enemy).length;
+  const shooters = asteroids.filter(a => a.size === 3).concat(shootingStars);
+  for (const s of shooters) {
+    s.shootCooldown -= dt;
+    if (s.shootCooldown > 0) continue;
+    s.shootCooldown = s instanceof Asteroid ? rand(3, 6) : rand(1.5, 3);
+    if (enemyCount >= MAX_ENEMY_BULLETS) continue;
+
+    const angle = Math.atan2(ship.y - s.y, ship.x - s.x) + rand(-0.2, 0.2);
+    const ox = s.x + Math.cos(angle) * (s.radius + 4);
+    const oy = s.y + Math.sin(angle) * (s.radius + 4);
+    bullets.push(new Bullet(ox, oy, angle, true));
+    enemyCount++;
+  }
 }
 
 function initGame() {
@@ -574,6 +634,7 @@ function update(dt) {
   particles.forEach(p => p.update(dt));
   powerUps.forEach(p => p.update(dt));
   shootingStars.forEach(s => s.update(dt));
+  updateEnemyShots(dt);
 
   bullets       = bullets.filter(b => !b.dead);
   particles     = particles.filter(p => !p.dead);
@@ -586,7 +647,8 @@ function update(dt) {
       if (!p.dead && dist(ship, p) < ship.radius + p.radius) {
         p.dead = true;
         if (p.type === 'speed') ship.speedBoost = 5;
-        if (p.type === 'triple') ship.tripleShot = 5;
+        else if (p.type === 'triple') ship.tripleShot = 5;
+        else if (p.type === 'shield') ship.shieldTimer = SHIELD_DURATION;
       }
     }
     powerUps = powerUps.filter(p => !p.dead);
@@ -596,13 +658,13 @@ function update(dt) {
   const newAsteroids = [];
   for (const b of bullets) {
     for (const a of asteroids) {
-      if (!a.dead && !b.dead && dist(b, a) < a.radius) {
+      if (!a.dead && !b.dead && !b.enemy && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
         score += POINTS[a.size];
         explode(a.x, a.y, a.size * 5);
         if (Math.random() < (a.size >= 2 ? 0.2 : 0.1)) {
-          const type = Math.random() < 0.5 ? 'speed' : 'triple';
+          const type = ['speed', 'triple', 'shield'][randInt(0, 2)];
           powerUps.push(new PowerUp(a.x, a.y, type));
         }
         newAsteroids.push(...a.split());
@@ -615,7 +677,7 @@ function update(dt) {
   // Bala vs estrella fugaz
   for (const b of bullets) {
     for (const s of shootingStars) {
-      if (!s.dead && !b.dead && dist(b, s) < s.radius) {
+      if (!s.dead && !b.dead && !b.enemy && dist(b, s) < s.radius) {
         b.dead = true;
         s.dead = true;
         score += s.points;
@@ -626,8 +688,20 @@ function update(dt) {
   shootingStars = shootingStars.filter(s => !s.dead);
   bullets = bullets.filter(b => !b.dead);
 
-  // Nave vs asteroide / estrella fugaz
+  // Proyectiles enemigos vs nave (el escudo los absorbe)
   if (ship.invincible <= 0) {
+    const hitRadius = ship.hasShield ? SHIELD_RADIUS : ship.radius;
+    for (const b of bullets) {
+      if (!b.enemy || b.dead || dist(b, ship) >= hitRadius + b.radius) continue;
+      b.dead = true;
+      if (ship.hasShield) explode(b.x, b.y, 4);
+      else { killShip(); break; }
+    }
+    bullets = bullets.filter(b => !b.dead);
+  }
+
+  // Nave vs asteroide / estrella fugaz
+  if (ship.invincible <= 0 && !ship.hasShield) {
     for (const a of asteroids) {
       if (dist(ship, a) < ship.radius + a.radius * 0.82) {
         killShip();
@@ -700,10 +774,17 @@ function drawHUD() {
   for (let i = 0; i < lives; i++)
     drawLifeIcon(W - 16 - i * 22, 18);
 
-  if (ship && ship.speedBoost > 0)
-    drawPowerBar('VEL', ship.speedBoost, 5, 14, 44, '#7dffcf', '#39ffb6');
-  if (ship && ship.tripleShot > 0)
-    drawPowerBar('T', ship.tripleShot, 5, 14, 68, '#5adcff', '#39c8ff');
+  let barY = 44;
+  if (ship && ship.speedBoost > 0) {
+    drawPowerBar('VEL', ship.speedBoost, 5, 14, barY, '#7dffcf', '#39ffb6');
+    barY += 22;
+  }
+  if (ship && ship.tripleShot > 0) {
+    drawPowerBar('T', ship.tripleShot, 5, 14, barY, '#5adcff', '#39c8ff');
+    barY += 22;
+  }
+  if (ship && ship.hasShield)
+    drawPowerBar('ESC', ship.shieldTimer, SHIELD_DURATION, 14, barY, '#6edcff', '#6edcff');
 
   const skin = SKINS[skinIndex];
   const active = skinNoticeTimer > 0;
